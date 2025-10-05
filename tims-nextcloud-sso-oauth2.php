@@ -3,7 +3,7 @@
 Plugin Name: Tim's Nextcloud SSO OAuth2
 Plugin URI: https://www.timoxendale.co.uk/plugins/wordpress-nextcloud-sso-oauth2/
 Description: Enables you to login to your WordPress site with your Nextcloud account with OAuth2
-Version: 2.0.2
+Version: 2.0.3
 Author: Tim's Solutions
 Author URI: https://www.timoxendale.co.uk/
 License: GPL2

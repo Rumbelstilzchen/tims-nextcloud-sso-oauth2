@@ -3,9 +3,9 @@
 Contributors: @TimsSolutions
 Tags: login, OAuth 2.0, Single Sign-on, WordPress SSO, Nextcloud
 Requires at least: 4.0.0
-Tested up to: 6.6.2
-Stable tag: 2.0.2
-Requires PHP: 7.0
+Tested up to: 6.8.1
+Stable tag: 2.0.3
+Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,7 +16,7 @@ Enables you to login to your WordPress site with your Nextcloud account with OAu
 
 Just a simple OAuth2 plugin so you can login to your WordPress site from Nextcloud, there is an option to add a login button on the WordPress login page and a shortcode so you can generate your own button. You can set what Nextcloud user groups get mapped to what WordPress user role and what page the users get redirected to on successful login. If you're using the External sites app in Nextcloud you can set the URL as www.example.com/wp-login.php?nc-sso=redirect and it will auto redirect the user to your Nextcloud install to login without them having to click the login button.
 
-The plugin has been tested with Nextcloud 20.0.14 to 24.0.2.
+The plugin has been tested with Nextcloud 20.0.14 to 31.0.4.
 
 If you have any problems please reach out on the support forum or directly [here](https://www.timoxendale.co.uk/plugins/wordpress-nextcloud-sso-oauth2/#support). 
 
@@ -123,6 +123,18 @@ If you have any problems please reach out on the support forum or directly [here
 4.  Login Page
 
  == Changelog ==
+
+= 2.0.3 =
+Release Date: 22nd May 2025
+
+- Improvements made to the Test Connection option in the settings
+- Updated compatibility with WordPress 6.8.1 and Nextcloud 31.0.4
+
+= 2.0.2 =
+Release Date: 10th August 2023
+
+- Implemented a feature request: When matching Nextcloud user groups to WordPress roles If no role matches there is now an option to select a default role for the user
+- Corrected spelling mistakes on the options page
 
 = 2.0.1 =
 Release Date: 1st July 2022
