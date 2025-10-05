@@ -85,6 +85,45 @@ function tims_nso_authorize_url(){
   	return $authorize_url;
 }
 
+function update_user_groups($user, $roles_to_add){
+    // Remove any roles added by WordPress
+    if(isset($user->roles)){
+        foreach ($user->roles as $role){
+            $user->remove_role($role);
+        }
+    }
+    // Now add roles that where selected
+    foreach ($roles_to_add as $role) {
+        $user->add_role($role);
+    }
+}
+
+function get_roles_to_add($groups){
+    if(get_option('tims_nso_default_role') == 'custom'){
+        $roles = get_option('tims_nso_group_link');
+        foreach ($roles as $role_name => $matching_groups) {
+            if(array_intersect($groups,explode(",",$matching_groups))){
+                if(!isset($roles_to_add)){
+                    $roles_to_add = array();
+                }
+                $roles_to_add[$role_name] = $role_name;
+            }
+        }
+
+        if(!isset($roles_to_add) && get_option('tims_nso_default_group_link_role')){
+            // see if we have fallback to add
+            $fallback_role = get_option('tims_nso_default_group_link_role');
+            $roles_to_add = array();
+            $roles_to_add[$fallback_role] = $fallback_role;
+        }
+    }elseif(get_option('tims_nso_default_role')){
+        // map to single role
+        $roles_to_add = array(get_option('tims_nso_default_role'));
+    }else{
+        tims_nso_throw_error('no-role');
+    }
+    return $roles_to_add;
+}
 
 add_action( 'wp','tims_nso_run');
 function tims_nso_run(){
@@ -199,32 +238,16 @@ function tims_nso_run(){
 
 		    if($user){
 		    	// we have a match
+
+		    	if(get_option('tims_nso_update_groups') == 'yes'){
+		    	    $roles_to_add = get_roles_to_add($nextcloud_user->ocs->data->groups);
+		    	    if(isset($roles_to_add)){
+    		    	    update_user_groups($user, $roles_to_add);
+    		    	}
+		    	}
 		    	
 		    }elseif(get_option('tims_nso_create_account') == 'yes'){
-		    	if(get_option('tims_nso_default_role') == 'custom'){
-		    		$groups = $nextcloud_user->ocs->data->groups;
-		    		$roles = get_option('tims_nso_group_link');
-		    		foreach ($roles as $role_name => $matching_groups) {
-		    			if(array_intersect($groups,explode(",",$matching_groups))){
-		    				if(!isset($roles_to_add)){
-		    					$roles_to_add = array();
-		    				}
-		    				$roles_to_add[$role_name] = $role_name;
-		    			}
-		    		}
-
-		    		if(!isset($roles_to_add) && get_option('tims_nso_default_group_link_role')){
-		    			// see if we have fallback to add
-		    			$fallback_role = get_option('tims_nso_default_group_link_role');
-		    			$roles_to_add = array();
-		    			$roles_to_add[$fallback_role] = $fallback_role;
-		    		}
-				}elseif(get_option('tims_nso_default_role')){
-					// map to single role
-					$roles_to_add = array(get_option('tims_nso_default_role'));
-				}else{
-					tims_nso_throw_error('no-role');
-				}
+		        $roles_to_add = get_roles_to_add($nextcloud_user->ocs->data->groups);
 				if(isset($roles_to_add)){
 			    	// create user
 			    	$random_password = wp_generate_password( $length = 20);
@@ -232,17 +255,7 @@ function tims_nso_run(){
 			    
 			    	if(!is_wp_error($user_id)){
 			    		$user = get_user_by( 'id', $user_id);
-
-		    			// Remove any roles added by WordPress 
-						if(isset($user->roles)){
-		    				foreach ($user->roles as $role){
-		    					$user->remove_role($role);
-		    				}
-		    			}
-		    			// Now add roles that where selected  
-		    			foreach ($roles_to_add as $role) {
-		    				$user->add_role($role);
-		    			}
+                        update_user_groups($user, $roles_to_add);
 			    	}else{
 						tims_nso_throw_error('user-create');
 			    	}
@@ -303,7 +316,6 @@ function tims_nso_run(){
 	}
 }
 
-
 function tims_nso_redirect_wplogin(){
 	global $GLOBALS;
 
@@ -338,8 +350,6 @@ function tims_nso_login_button(){
 }
 add_action( 'login_form', 'tims_nso_login_button' );
 
-
-
 add_action("wp_ajax_tims_nso_test_connection", "tims_nso_test_connection");
 
 function tims_nso_test_connection(){
@@ -349,8 +359,6 @@ function tims_nso_test_connection(){
 		$nextcloud_url = esc_url_raw($_REQUEST['url']);
 		$state = bin2hex(random_bytes(10));
 
-
-		
 	  	$authorize_url = $nextcloud_url.'apps/oauth2/authorize'.'?'.http_build_query([
 	    	'response_type' => 'code',
 	    	'client_id' => esc_attr($identifier),
@@ -359,15 +367,17 @@ function tims_nso_test_connection(){
 	    	'scope' => 'openid',
 	  	]);
 
-
-
 		$response = wp_remote_head($authorize_url);
 		if(!is_wp_error($response)){
         	$headers = wp_remote_retrieve_headers($response);
         	if(isset($headers['location'])){
         		$response = esc_attr($headers['location']);
+
+        		// old nextcloud response
         		$expected_response = esc_attr($nextcloud_url).'login/flow?clientIdentifier='.esc_attr($identifier);
-        		if($response == $expected_response){
+
+        		// also check newer nextcloud response
+        		if(($response && str_contains($response, esc_attr($nextcloud_url).'login/flow?') && str_contains($response, 'clientIdentifier='.esc_attr($identifier))) || ($response == $expected_response)){
         			echo '<div class="status-success"><p>Looks Good!</p></div>';
         			die();
         		}
@@ -380,16 +390,7 @@ function tims_nso_test_connection(){
 			 <p>Please make sure your ULR has a trailing slash at the end.</p>";
     echo '<div class="status-error">'.$text.'</div>';
    	die();
-	
 }
-
-
-
-
-
-
-
-
 
 function tims_nso_errors() {
     global $error;

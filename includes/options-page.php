@@ -29,6 +29,7 @@ function tims_nso_settings() {
     register_setting('wp-nextcloud-sso-oauth2-settings', 'tims_nso_default_role');
     register_setting('wp-nextcloud-sso-oauth2-settings', 'tims_nso_match');
     register_setting('wp-nextcloud-sso-oauth2-settings', 'tims_nso_create_account');
+    register_setting('wp-nextcloud-sso-oauth2-settings', 'tims_nso_update_groups');
     register_setting('wp-nextcloud-sso-oauth2-settings', 'tims_nso_group_link');
     register_setting('wp-nextcloud-sso-oauth2-settings', 'tims_nso_default_group_link_role');
     register_setting('wp-nextcloud-sso-oauth2-settings', 'tims_persistent_data_type');
@@ -118,6 +119,13 @@ function tims_nso_options(){
                 </select>
             </div>
             <div class="hide-if-not-registering-users">
+                <div class="form-row">
+                    <label><?php echo __('Update Groups on each LogIn. Modifications on WP will be lost', 'tims-nextcloud-sso-oauth2') ?></label>
+                    <select name="tims_nso_update_groups">
+                        <option value="no" <?php if(get_option('tims_nso_update_groups') == 'no'){ echo 'selected';} ?>><?php echo __('No', 'tims-nextcloud-sso-oauth2') ?></option>
+                        <option value="yes" <?php if(get_option('tims_nso_update_groups') == 'yes'){ echo 'selected';} ?>><?php echo __('Yes', 'tims-nextcloud-sso-oauth2') ?></option>
+                    </select>
+                </div>
                 <div class="form-row">
                     <label><?php echo __('Default WordPress role for new users', 'tims-nextcloud-sso-oauth2') ?></label>
                     <select name="tims_nso_default_role" class="role-select">
