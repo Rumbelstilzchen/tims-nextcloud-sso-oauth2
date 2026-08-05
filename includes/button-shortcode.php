@@ -22,7 +22,9 @@ if(!function_exists('tims_nso_nextcloud_login_button')){
             // if on wp login page, it may already have redirect_to in the URL
             if(isset($GLOBALS['pagenow']) && $GLOBALS['pagenow'] === 'wp-login.php'){
                 if(isset($_GET['redirect_to']) && $_GET['redirect_to'] && filter_var($_GET['redirect_to'], FILTER_VALIDATE_URL)){
-                    $url = $url.'&redirect_to='.urlencode(esc_url_raw($_GET['redirect_to']));
+                    //$url = $url.'&redirect_to='.urlencode(esc_url_raw($_GET['redirect_to']));
+                    $safe = wp_validate_redirect($_GET['redirect_to'], home_url());
+                    $url = $url.'&redirect_to='.urlencode($safe);
                 }
             }else{
                 // we are somewhere else, try to get the url
@@ -35,7 +37,7 @@ if(!function_exists('tims_nso_nextcloud_login_button')){
 
         $url = apply_filters('tims_nso_nextcloud_login_button_url', $url);
 
-        return '<a href="'.$url.'" class="'.esc_attr($atts['class']).'" style="'.esc_attr($atts['style']).'">'.esc_attr($content).'</a>';
+        return '<a href="'.esc_url($url).'" class="'.esc_attr($atts['class']).'" style="'.esc_attr($atts['style']).'">'.esc_html($content).'</a>';
     }
 }
 
