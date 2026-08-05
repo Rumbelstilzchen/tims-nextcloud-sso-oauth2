@@ -66,6 +66,7 @@ function tims_nso_options(){
     <h1><?php echo __("Tim's Nextcloud SSO OAuth2", 'tims-nextcloud-sso-oauth2') ?> - <small><?php echo __('Login to your WordPress site with your Nextcloud account', 'tims-nextcloud-sso-oauth2') ?></small></h1>
     <form method="post" action="options.php" autocomplete="off">
         <?php settings_fields( 'wp-nextcloud-sso-oauth2-settings' ); ?>
+    	<?php wp_nonce_field('tims_nso_test_connection', 'tims_nso_nonce'); ?>
         <div class="tims-nextcloud-box">
             <h2><?php echo __('Step 1 - Nextcloud Location', 'tims-nextcloud-sso-oauth2') ?></h2>
             <div class="form-row">
