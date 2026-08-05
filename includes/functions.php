@@ -8,12 +8,38 @@ function tims_nso_throw_error($error){
   	exit;
 }
 
+function tims_nso_set_cookie($name, $value, $valid_for){
+    $secure = is_ssl();
+    setcookie(
+        $name,
+        $value,
+        [
+            'expires'  => $valid_for,
+            'path'     => '/',
+            'secure'   => $secure,
+            'httponly' => true,
+            'samesite' => 'Lax'
+        ]
+    );
+}
 
 function tims_nso_log($txt){
-	if(get_option('tims_nso_debug_log')){
-		$wp_upload_dir = wp_upload_dir();
-	    file_put_contents($wp_upload_dir['basedir'].'/tims-nextcloud-sso-oauth2-log.txt', '['.date('Y-m-d H:i:s').'] '.$txt.PHP_EOL , FILE_APPEND | LOCK_EX);
-	}
+	if(!get_option('tims_nso_debug_log')){
+        return;
+    }
+    // Store logs OUTSIDE webroot
+    $log_dir = WP_CONTENT_DIR . '/tims-nso-logs';
+    if(!is_dir($log_dir)){
+        wp_mkdir_p($log_dir);
+    }
+
+    $log_file = $log_dir . '/debug.log';
+
+    // Redact sensitive data
+    $txt = preg_replace('/access_token":"([^"]+)"/', 'access_token":"[REDACTED]"', $txt);
+    $txt = preg_replace('/"email":"([^"]+)"/', 'email":"[REDACTED]"', $txt);
+
+    file_put_contents($log_file, '['.date('Y-m-d H:i:s').'] '.$txt.PHP_EOL, FILE_APPEND | LOCK_EX);
 }
 
 
@@ -36,7 +62,8 @@ function tims_nso_authorize_url(){
 	 		$states = array($state);
 	 	
 	 	}
-	 	setcookie('tims_nso_state', base64_encode(json_encode($states)), time()+HOUR_IN_SECONDS*2, '/');
+		tims_nso_set_cookie('tims_nso_state', base64_encode(json_encode($states)), time()+HOUR_IN_SECONDS*2);
+	 	// setcookie('tims_nso_state', base64_encode(json_encode($states)), time()+HOUR_IN_SECONDS*2, '/');
 
 	 	tims_nso_log('State Set as Cookie: '.$state);
 
@@ -75,7 +102,8 @@ function tims_nso_authorize_url(){
 
   	
 		if(get_option('tims_persistent_data_type') == 'cookie'){
-			setcookie('tims_nso_original_page', esc_url_raw(urldecode($_GET['redirect_to'])), time()+HOUR_IN_SECONDS*2, '/');
+			tims_nso_set_cookie('tims_nso_original_page', esc_url_raw(urldecode($_GET['redirect_to'])), time()+HOUR_IN_SECONDS*2);
+			// setcookie('tims_nso_original_page', esc_url_raw(urldecode($_GET['redirect_to'])), time()+HOUR_IN_SECONDS*2, '/');
 		}else{
 			$_SESSION['tims_nso_original_page'] = esc_url_raw(urldecode($_GET['redirect_to']));
 		}
@@ -141,7 +169,8 @@ function tims_nso_run(){
 		 	}
 
 		 	// remove cookie as no longer needed
-		 	setcookie('tims_nso_state', '', time()-HOUR_IN_SECONDS, '/');
+			tims_nso_set_cookie('tims_nso_state', '', time()-HOUR_IN_SECONDS)
+		 	//setcookie('tims_nso_state', '', time()-HOUR_IN_SECONDS, '/');
 		}else{
 			//session
 			if(session_status() === PHP_SESSION_NONE) {
@@ -286,8 +315,10 @@ function tims_nso_run(){
 			if(get_option('tims_nso_login_type') == 'redirect_back'){
 				if(get_option('tims_persistent_data_type') == 'cookie'){
 					if(isset($_COOKIE['tims_nso_original_page']) && filter_var($_COOKIE['tims_nso_original_page'], FILTER_VALIDATE_URL)){
-						$redirect_url = esc_url_raw($_COOKIE['tims_nso_original_page']);
-						setcookie('tims_nso_original_page', '', time()-HOUR_IN_SECONDS, '/');
+						$redirect_url = wp_validate_redirect($_COOKIE['tims_nso_original_page'], get_site_url());
+						// $redirect_url = esc_url_raw($_COOKIE['tims_nso_original_page']);
+						tims_nso_set_cookie('tims_nso_original_page', '', time()-HOUR_IN_SECONDS);
+						// setcookie('tims_nso_original_page', '', time()-HOUR_IN_SECONDS, '/');
 					}
 				}else{
 					// php session
@@ -295,7 +326,8 @@ function tims_nso_run(){
 					    session_start();
 					}
 					if(isset($_SESSION['tims_nso_original_page']) && filter_var($_SESSION['tims_nso_original_page'], FILTER_VALIDATE_URL)){
-						$redirect_url = esc_url_raw($_SESSION['tims_nso_original_page']);
+						//$redirect_url = esc_url_raw($_SESSION['tims_nso_original_page']);
+						$redirect_url = wp_validate_redirect($_SESSION['tims_nso_original_page'], get_site_url()); 
 						unset($_SESSION['tims_nso_original_page']);
 					}
 				}
@@ -353,11 +385,19 @@ add_action( 'login_form', 'tims_nso_login_button' );
 add_action("wp_ajax_tims_nso_test_connection", "tims_nso_test_connection");
 
 function tims_nso_test_connection(){
+    if(!current_user_can('administrator')){
+        wp_send_json_error('Not allowed');
+    }
+
+    if(!isset($_POST['tims_nso_nonce']) || !wp_verify_nonce($_POST['tims_nso_nonce'], 'tims_nso_test_connection')){
+        wp_send_json_error('Invalid nonce');
+    }
+	
 	if(current_user_can('administrator')){
 
-		$identifier = $_REQUEST['identifier'];
-		$nextcloud_url = esc_url_raw($_REQUEST['url']);
-		$state = bin2hex(random_bytes(10));
+    	$identifier = sanitize_text_field($_POST['identifier']);
+    	$nextcloud_url = esc_url_raw($_POST['url']);
+    	$state = bin2hex(random_bytes(10));
 
 	  	$authorize_url = $nextcloud_url.'apps/oauth2/authorize'.'?'.http_build_query([
 	    	'response_type' => 'code',
